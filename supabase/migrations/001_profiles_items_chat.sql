@@ -73,25 +73,8 @@ begin
 end;
 $$;
 
--- True when the signed-in user is the buyer or the seller of this room.
--- security definer avoids recursive RLS between chat_rooms and messages.
-create or replace function public.is_room_participant(target_room_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1
-    from public.chat_rooms as room
-    where room.id = target_room_id
-      and auth.uid() in (room.buyer_id, room.seller_id)
-  );
-$$;
-
-revoke all on function public.is_room_participant(uuid) from public;
-grant execute on function public.is_room_participant(uuid) to authenticated;
+-- is_room_participant is created after chat_rooms.
+-- A SQL function is checked at creation time, so the table has to exist first.
 
 -- -----------------------------------------------------------------------------
 -- profiles
@@ -377,6 +360,26 @@ create index chat_rooms_item_id_idx on public.chat_rooms (item_id);
 
 comment on table public.chat_rooms is
   'A buyer and the item seller. Only those two users can read the room.';
+
+-- True when the signed-in user is the buyer or the seller of this room.
+-- security definer avoids recursive RLS between chat_rooms and messages.
+create or replace function public.is_room_participant(target_room_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.chat_rooms as room
+    where room.id = target_room_id
+      and auth.uid() in (room.buyer_id, room.seller_id)
+  );
+$$;
+
+revoke all on function public.is_room_participant(uuid) from public;
+grant execute on function public.is_room_participant(uuid) to authenticated;
 
 drop trigger if exists chat_rooms_set_updated_at on public.chat_rooms;
 create trigger chat_rooms_set_updated_at
